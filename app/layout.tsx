@@ -6,8 +6,8 @@ import { Providers } from './providers'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'XLayer AutoSwap - Automated Token Swapping',
-  description: 'Automate SPL token swaps on X Layer with precision and security',
+  title: 'Solana AutoSwap - Automated Token Trading',
+  description: 'Automate SPL token swaps on Solana with Jupiter aggregator, price monitoring, and safety checks',
 }
 
 export default function RootLayout({

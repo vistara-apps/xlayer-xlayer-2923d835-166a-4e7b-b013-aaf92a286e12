@@ -1,80 +1,24 @@
 'use client'
 
-import { useState } from 'react'
-
-interface Strategy {
-  id: string
-  sourceToken: string
-  targetToken: string
-  status: 'active' | 'paused' | 'completed'
-  minPrice: string
-  maxPrice: string
-  executions: number
-  lastExecution: string
-}
+import { useAutoSwap } from '@/contexts/AutoSwapContext'
 
 export function StrategyList() {
-  // Mock data - will be replaced with actual blockchain data
-  const [strategies] = useState<Strategy[]>([
-    {
-      id: '1',
-      sourceToken: 'USDC',
-      targetToken: 'OKB',
-      status: 'active',
-      minPrice: '0.95',
-      maxPrice: '1.05',
-      executions: 5,
-      lastExecution: '2024-01-15 14:30:00',
-    },
-    {
-      id: '2',
-      sourceToken: 'WETH',
-      targetToken: 'USDC',
-      status: 'paused',
-      minPrice: '2000',
-      maxPrice: '2500',
-      executions: 12,
-      lastExecution: '2024-01-14 09:15:00',
-    },
-  ])
+  const { strategies, removeStrategy, toggleStrategy } = useAutoSwap()
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-        return 'bg-green-500'
-      case 'paused':
-        return 'bg-gray-500'
-      case 'completed':
-        return 'bg-blue-500'
-      default:
-        return 'bg-gray-500'
-    }
+  const getStatusColor = (isActive: boolean) => {
+    return isActive ? 'bg-green-500' : 'bg-gray-500'
   }
 
-  const getStatusTextColor = (status: string) => {
-    switch (status) {
-      case 'active':
-        return 'text-green-500'
-      case 'paused':
-        return 'text-gray-400'
-      case 'completed':
-        return 'text-blue-500'
-      default:
-        return 'text-gray-400'
-    }
+  const getStatusTextColor = (isActive: boolean) => {
+    return isActive ? 'text-green-500' : 'text-gray-400'
   }
 
   return (
     <div className="max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-white text-2xl font-bold">My Strategies</h2>
-        <div className="flex items-center space-x-4">
-          <select className="bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option>All Strategies</option>
-            <option>Active</option>
-            <option>Paused</option>
-            <option>Completed</option>
-          </select>
+        <div className="text-gray-400 text-sm">
+          {strategies.filter(s => s.isActive).length} active / {strategies.length} total
         </div>
       </div>
 
@@ -101,15 +45,15 @@ export function StrategyList() {
                   </div>
                   <div>
                     <h3 className="text-white font-semibold text-lg">
-                      {strategy.sourceToken} → {strategy.targetToken}
+                      {strategy.sourceSymbol} → {strategy.targetSymbol}
                     </h3>
-                    <p className="text-gray-400 text-sm">Strategy #{strategy.id}</p>
+                    <p className="text-gray-400 text-sm">ID: {strategy.id}</p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className={`${getStatusColor(strategy.status)} w-2 h-2 rounded-full`}></span>
-                  <span className={`${getStatusTextColor(strategy.status)} text-sm font-medium capitalize`}>
-                    {strategy.status}
+                  <span className={`${getStatusColor(strategy.isActive)} w-2 h-2 rounded-full`}></span>
+                  <span className={`${getStatusTextColor(strategy.isActive)} text-sm font-medium capitalize`}>
+                    {strategy.isActive ? 'Active' : 'Paused'}
                   </span>
                 </div>
               </div>
@@ -117,36 +61,63 @@ export function StrategyList() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                 <div>
                   <p className="text-gray-400 text-xs mb-1">Min Price</p>
-                  <p className="text-white font-medium">{strategy.minPrice}</p>
+                  <p className="text-white font-medium">${strategy.minPrice}</p>
                 </div>
                 <div>
                   <p className="text-gray-400 text-xs mb-1">Max Price</p>
-                  <p className="text-white font-medium">{strategy.maxPrice}</p>
+                  <p className="text-white font-medium">${strategy.maxPrice}</p>
                 </div>
                 <div>
                   <p className="text-gray-400 text-xs mb-1">Executions</p>
                   <p className="text-white font-medium">{strategy.executions}</p>
                 </div>
                 <div>
-                  <p className="text-gray-400 text-xs mb-1">Last Execution</p>
-                  <p className="text-white font-medium text-sm">{strategy.lastExecution}</p>
+                  <p className="text-gray-400 text-xs mb-1">Max Amount</p>
+                  <p className="text-white font-medium">{strategy.maxAmount}</p>
                 </div>
               </div>
 
+              <div className="mb-4 space-y-2">
+                <div className="text-xs">
+                  <span className="text-gray-400">Source: </span>
+                  <span className="text-gray-300 font-mono text-xs">{strategy.sourceMint.slice(0, 8)}...{strategy.sourceMint.slice(-6)}</span>
+                </div>
+                <div className="text-xs">
+                  <span className="text-gray-400">Target: </span>
+                  <span className="text-gray-300 font-mono text-xs">{strategy.targetMint.slice(0, 8)}...{strategy.targetMint.slice(-6)}</span>
+                </div>
+                {strategy.lastExecutionTime && (
+                  <div className="text-xs">
+                    <span className="text-gray-400">Last Execution: </span>
+                    <span className="text-gray-300">{new Date(strategy.lastExecutionTime).toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+
               <div className="flex space-x-3 pt-4 border-t border-gray-800">
-                <button className="flex-1 bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-                  View Details
-                </button>
-                {strategy.status === 'active' ? (
-                  <button className="flex-1 bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                {strategy.isActive ? (
+                  <button 
+                    onClick={() => toggleStrategy(strategy.id)}
+                    className="flex-1 bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                  >
                     Pause
                   </button>
                 ) : (
-                  <button className="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-                    Resume
+                  <button 
+                    onClick={() => toggleStrategy(strategy.id)}
+                    className="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                  >
+                    Activate
                   </button>
                 )}
-                <button className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                <button 
+                  onClick={() => {
+                    if (confirm('Are you sure you want to delete this strategy?')) {
+                      removeStrategy(strategy.id)
+                    }
+                  }}
+                  className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                >
                   Delete
                 </button>
               </div>
@@ -164,7 +135,7 @@ export function StrategyList() {
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
           <p className="text-gray-400 text-sm mb-1">Active Strategies</p>
           <p className="text-green-500 text-3xl font-bold">
-            {strategies.filter(s => s.status === 'active').length}
+            {strategies.filter(s => s.isActive).length}
           </p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
