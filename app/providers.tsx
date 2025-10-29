@@ -1,55 +1,51 @@
 'use client'
 
-import { WagmiProvider, createConfig, http } from 'wagmi'
+import { useMemo } from 'react'
+import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react'
+import { WalletAdapterNetwork } from '@solana/wallet-adapter-base'
+import { PhantomWalletAdapter, SolflareWalletAdapter } from '@solana/wallet-adapter-wallets'
+import { WalletModalProvider } from '@solana/wallet-adapter-react-ui'
+import { clusterApiUrl } from '@solana/web3.js'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { defineChain } from 'viem'
-import { injected, walletConnect } from 'wagmi/connectors'
+import { AutoSwapProvider } from '@/contexts/AutoSwapContext'
 
-const xLayer = defineChain({
-  id: 196,
-  name: 'X Layer',
-  nativeCurrency: {
-    decimals: 18,
-    name: 'OKB',
-    symbol: 'OKB',
-  },
-  rpcUrls: {
-    default: {
-      http: ['https://rpc.xlayer.tech'],
-    },
-    public: {
-      http: ['https://rpc.xlayer.tech'],
-    },
-  },
-  blockExplorers: {
-    default: {
-      name: 'X Layer Explorer',
-      url: 'https://www.okx.com/explorer/xlayer',
-    },
-  },
-})
-
-const config = createConfig({
-  chains: [xLayer],
-  connectors: [
-    injected({ target: 'metaMask' }),
-    walletConnect({
-      projectId: process.env.NEXT_PUBLIC_WC_PROJECT_ID || 'demo-project-id',
-    }),
-  ],
-  transports: {
-    [xLayer.id]: http('https://rpc.xlayer.tech'),
-  },
-})
+// Import wallet adapter CSS
+require('@solana/wallet-adapter-react-ui/styles.css')
 
 const queryClient = new QueryClient()
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  // Use mainnet-beta for production, devnet for testing
+  const network = (process.env.NEXT_PUBLIC_SOLANA_NETWORK as WalletAdapterNetwork) || WalletAdapterNetwork.Mainnet
+  
+  // Custom RPC endpoint or default to public
+  const endpoint = useMemo(() => {
+    if (process.env.NEXT_PUBLIC_SOLANA_RPC_URL) {
+      return process.env.NEXT_PUBLIC_SOLANA_RPC_URL
+    }
+    return clusterApiUrl(network)
+  }, [network])
+
+  // Initialize wallet adapters
+  const wallets = useMemo(
+    () => [
+      new PhantomWalletAdapter(),
+      new SolflareWalletAdapter(),
+    ],
+    []
+  )
+
   return (
-    <WagmiProvider config={config}>
-      <QueryClientProvider client={queryClient}>
-        {children}
-      </QueryClientProvider>
-    </WagmiProvider>
+    <QueryClientProvider client={queryClient}>
+      <ConnectionProvider endpoint={endpoint}>
+        <WalletProvider wallets={wallets} autoConnect>
+          <WalletModalProvider>
+            <AutoSwapProvider>
+              {children}
+            </AutoSwapProvider>
+          </WalletModalProvider>
+        </WalletProvider>
+      </ConnectionProvider>
+    </QueryClientProvider>
   )
 }

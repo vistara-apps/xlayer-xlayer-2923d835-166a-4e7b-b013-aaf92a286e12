@@ -1,53 +1,44 @@
 'use client'
 
-import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from 'wagmi'
-import { useEffect } from 'react'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { WalletMultiButton } from '@solana/wallet-adapter-react-ui'
+import { useConnection } from '@solana/wallet-adapter-react'
+import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { useEffect, useState } from 'react'
 
 export function WalletConnect() {
-  const { address, isConnected } = useAccount()
-  const { connect, connectors } = useConnect()
-  const { disconnect } = useDisconnect()
-  const chainId = useChainId()
-  const { switchChain } = useSwitchChain()
+  const { publicKey, connected } = useWallet()
+  const { connection } = useConnection()
+  const [balance, setBalance] = useState<number | null>(null)
 
   useEffect(() => {
-    if (isConnected && chainId !== 196) {
-      switchChain({ chainId: 196 })
+    if (connected && publicKey) {
+      // Fetch SOL balance
+      connection.getBalance(publicKey).then((bal) => {
+        setBalance(bal / LAMPORTS_PER_SOL)
+      })
+    } else {
+      setBalance(null)
     }
-  }, [isConnected, chainId, switchChain])
+  }, [connected, publicKey, connection])
 
-  if (isConnected) {
+  if (connected && publicKey) {
     return (
       <div className="flex items-center space-x-4">
-        {chainId !== 196 && (
-          <div className="bg-red-500 text-white px-4 py-2 rounded-lg text-sm font-medium">
-            Wrong Network
+        {balance !== null && (
+          <div className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            {balance.toFixed(4)} SOL
           </div>
         )}
         <div className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-medium">
-          {address?.slice(0, 6)}...{address?.slice(-4)}
+          {publicKey.toBase58().slice(0, 4)}...{publicKey.toBase58().slice(-4)}
         </div>
-        <button
-          onClick={() => disconnect()}
-          className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-        >
-          Disconnect
-        </button>
+        <WalletMultiButton className="!bg-red-500 hover:!bg-red-600 !text-white !px-4 !py-2 !rounded-lg !text-sm !font-medium !transition-colors" />
       </div>
     )
   }
 
   return (
-    <div className="flex space-x-3">
-      {connectors.map((connector) => (
-        <button
-          key={connector.id}
-          onClick={() => connect({ connector })}
-          className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-lg font-medium transition-colors shadow-lg"
-        >
-          Connect {connector.name}
-        </button>
-      ))}
-    </div>
+    <WalletMultiButton className="!bg-blue-500 hover:!bg-blue-600 !text-white !px-6 !py-2 !rounded-lg !font-medium !transition-colors !shadow-lg" />
   )
 }
